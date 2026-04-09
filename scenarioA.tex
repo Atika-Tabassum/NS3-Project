@@ -1,0 +1,94 @@
+% -------------------------------------------------
+% 5. SCENARIO A ANALYSIS
+% -------------------------------------------------
+\section{Scenario A: High Degree of Statistical Multiplexing}
+
+This section analyzes the ns-3 implementation of Scenario A, designed to evaluate PH-RTO performance under high statistical multiplexing and active queue management.
+
+\subsection{Network Topology and Workload}
+The simulation uses a classic \textbf{dumbbell topology} to represent a congested wide-area network bottleneck. 
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        node distance=1.2cm,
+        router/.style={circle, draw=primary, fill=primary!10, thick, minimum size=1cm},
+        leaf/.style={rectangle, draw=black, fill=gray!5, minimum size=0.5cm, font=\scriptsize},
+        bottleneck/.style={line width=2.5pt, color=red!70!black},
+        access/.style={line width=0.8pt, color=secondary}
+    ]
+        % Routers
+        \node[router] (R0) {R0};
+        \node[router, right=3.5cm of R0] (R1) {R1};
+
+        % Bottleneck link with RED label
+        \draw[bottleneck] (R0) -- node[above, black, font=\small\bfseries] {Bottleneck} 
+                                 node[below, black, font=\tiny, align=center] {1.5 Mbps, 50ms\\(RED Queue)} (R1);
+
+        % Left Leaves
+        \node[leaf, left=of R0, yshift=1cm] (L1) {Node 1};
+        \node[leaf, left=of R0, yshift=0.3cm] (L2) {Node 2};
+        \node[left=0.6cm of R0] (dotsL) {\vdots};
+        \node[leaf, left=of R0, yshift=-1cm] (L200) {Node 200};
+        
+        % Right Leaves
+        \node[leaf, right=of R1, yshift=1cm] (R1_1) {Node 201};
+        \node[leaf, right=of R1, yshift=0.3cm] (R1_2) {Node 202};
+        \node[right=0.6cm of R1] (dotsR) {\vdots};
+        \node[leaf, right=of R1, yshift=-1cm] (R1_200) {Node 400};
+
+        % Connections to R0
+        \draw[access] (L1) -- (R0);
+        \draw[access] (L2) -- (R0);
+        \draw[access] (L200) -- (R0);
+        
+        % Connections to R1
+        \draw[access] (R1_1) -- (R1);
+        \draw[access] (R1_2) -- (R1);
+        \draw[access] (R1_200) -- (R1);
+
+        % Access link properties labels
+        \node[font=\tiny, left=0.1cm of R0, yshift=1.4cm, color=secondary] {3 Mbps, 50ms};
+        \node[font=\tiny, right=0.1cm of R1, yshift=1.4cm, color=secondary] {3 Mbps, 50ms};
+
+    \end{tikzpicture}
+    \caption{Dumbbell Topology implemented in ns-3 for Scenario A analysis.}
+    \label{fig:dumbbell_topology}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{Infrastructure:} 200 left leaves and 200 right leaves connected through the two-core router dumbbell.
+    \item \textbf{Access Links:} 3 Mbps bandwidth with 50 ms propagation delay.
+    \item \textbf{Bottleneck:} 1.5 Mbps link utilizing a \textbf{RED (Random Early Detection)} queue (MinTh=30 pkts, MaxTh=100 pkts, QW=0.002, Gentle mode enabled) to induce realistic RTT oscillations.
+    \item \textbf{Traffic Mix:} 100 bulk transfers (200 packets each) and 100 interactive transfers (40 packets each) to simulate a heterogeneous workload.
+    \item \textbf{Validation Role:} Scenario A is kept fixed and used as the high-multiplexing baseline for PH-RTO behavior verification.
+\end{itemize}
+
+\subsection{RTT Trace and Trend Analysis}
+The following figure illustrates the RTT variation observed during the simulation for a standard TCP flow.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{base paper/scenario A.png} 
+    \caption{RTT vs. Simulation Time (Standard TCP Estimator)}
+    \label{fig:rtt_trace}
+\end{figure}
+
+\textbf{Observations:}
+The RTT starts at approximately $0.58$~s, dropping to $0.48$~s as the queue drains, before exhibiting strong oscillations between $0.48$~s and $0.72$~s. Clear peaks appear around $0.70$--$0.71$~s during the high-load period (seconds 35--55).
+
+\textbf{Peak-Hopper Interaction:}
+Under this queue-induced sawtooth pattern, PH-RTO hops rapidly to peak RTT episodes and then decays conservatively, improving timeout predictability during repeated build-up/drain cycles.
+
+\textbf{Energy Note:}
+Energy is not reported for this wired validation scenario.
+
+\subsection{Justification and Comparison to Base Paper}
+The observed sawtooth pattern is a direct result of the RED queue dynamics acting under high statistical multiplexing:
+\begin{enumerate}
+    \item \textbf{Queue Build-up:} As multiple flows send simultaneously, the bottleneck queue fills, increasing queuing delay and RTT.
+    \item \textbf{Probabilistic Drop:} RED drops packets before buffer overflow, causing TCP senders to throttle rates via window reduction.
+    \item \textbf{Queue Drainage:} As senders back off, the queue occupancy decreases, causing RTT to drop.
+\end{enumerate}
+
+\textbf{Consistency Check:} This trace is highly consistent with \textit{Figure 8} of the Ekström and Ludwig paper. While the ns-3 implementation uses 200 flows per side for computational feasibility, the qualitative behavior--specifically the $0.2$--$0.25$~s oscillation amplitude--reproduces the environment needed to validate the PH-RTO's promptness in "hopping" to peaks.

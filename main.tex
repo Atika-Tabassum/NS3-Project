@@ -1,0 +1,209 @@
+\documentclass[12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\usepackage{geometry}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{titling}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, fit, backgrounds, shapes.geometric}
+\geometry{a4paper, margin=1in}
+
+% -------------------------------------------------
+% COLOR & SECTION STYLING
+% -------------------------------------------------
+\definecolor{primary}{RGB}{0, 0, 128}
+\definecolor{secondary}{RGB}{0, 64, 128}
+
+\titleformat{\section}
+{\large\bfseries\color{primary}}
+{\thesection}{0.6em}{}
+
+\titleformat{\subsection}
+{\normalsize\bfseries\color{secondary}}
+{\thesubsection}{0.6em}{}
+
+\titleformat{\subsubsection}
+{\small\bfseries\color{secondary}}
+{\thesubsubsection}{0.6em}{}
+
+\begin{document}
+
+% -------------------------------------------------
+% TITLE PAGE
+% -------------------------------------------------
+\begin{titlepage}
+    \centering
+    
+    % University Logo
+    \includegraphics[width=0.4\textwidth]{buet_logo.png} 
+    
+    \vspace{1cm}
+    
+    % University Name
+    {\Large \textbf{Bangladesh University of Engineering}\\
+    \vspace{0.25cm}
+    \textbf{and Technology (BUET)}}\\
+    \vspace{0.6cm}
+    {\large Department of Computer Science and Engineering}\\
+    
+    \vspace{1.5cm}
+    
+    % Report Category
+    {\Large \textbf{Report}}\\
+    
+    \vspace{1cm}
+    
+    % Course Information
+    {\Large \textbf{CSE 322: Computer Networks Sessional}}\\
+    
+    \vspace{0.75cm}
+    
+    % Project Title
+    {\Large \textbf{The Peak-Hopper: A New End-to-End}\\
+    \vspace{0.25cm}
+    \textbf{Retransmission Timer for Reliable Transport}}\\
+    
+    \vspace{2cm}
+    
+    % Team Member Info
+    \begin{flushleft}
+    \hspace{3cm}\textbf{Submitted By:}\\
+    \hspace{3cm}Atika Tabassum Suchi (2105053) \\
+    \end{flushleft}
+    
+    \vspace{0.5cm}
+    
+    % Supervisor Info
+    \begin{flushleft}
+    \hspace{3cm}\textbf{Supervisor:}\\
+    \hspace{3cm}Md. Muhaiminul Islam Nafi\\
+    \end{flushleft}
+    
+    \vfill
+    {\large \today}
+\end{titlepage}
+
+% \tableofcontents
+\newpage
+
+% -------------------------------------------------
+% 1. INTRODUCTION
+% -------------------------------------------------
+\section{Introduction}
+Reliable unicast transport protocols such as TCP and SCTP rely on a retransmission timer (RTO) as a last-resort mechanism to detect and recover lost packets when feedback (e.g., ACKs) is insufficient. The base paper by Ekström and Ludwig~\cite{ekstrom2004peakhopper} analyzes the standardized estimator and proposes a novel algorithm called the Peak-Hopper-RTO (PH-RTO). 
+
+\textbf{Note on RFC versions:} While the original Peak-Hopper proposal references RFC 2988, this report evaluates it against the current standard, \textbf{RFC 6298}, as both utilize the same fundamental RTO calculation logic. RFC 6298 is the updated version of RFC 2988, incorporating minor clarifications but maintaining the core EWMA-based algorithm. Throughout this report, we use RFC 6298 terminology consistently when referring to the standardized RTO estimator.
+
+The PH-RTO was designed to eliminate the prediction flaw and scaling limitations of the RFC 6298 algorithm by hopping to RTT peaks while decaying conservatively between them using a single tunable parameter (the fader). This mechanism was shown via ns-2 simulations to offer superior predictability and robustness to sudden delay spikes common in wireless environments.
+
+In this project, we implement the PH-RTO algorithm in the ns-3 simulation environment. Furthermore, we introduce an enhancement to the original design by incorporating a \textbf{weighted median modification} to the short-term RTT history. While the original algorithm relies on a simple maximum of recent samples, our modified version uses an exponentially weighted median filter to increase robustness against single-outlier RTT samples (noise) without sacrificing the rapid response to genuine delay spikes. We evaluate this implementation across various network topologies, including static 802.11 and mobile 802.15.4 configurations, to validate its performance and predictability.
+
+% -------------------------------------------------
+% 2. PROBLEMS WITH LEGACY
+% -------------------------------------------------
+\section{Problems with the Legacy RTO Algorithm}
+The RFC 6298 estimator suffers from three well-known issues in rapidly varying wireless conditions:
+\begin{itemize}
+    \item \textbf{Scaling Limits:} Fixed gains do not scale when every packet is timed (e.g., with TCP Timestamps).
+    \item \textbf{Sluggish Response:} Extremely slow reaction to sudden delay spikes.
+    \item \textbf{Prediction Flaw:} Overly conservative reaction to sharp RTT drops.
+\end{itemize}
+These lead to unpredictable loss detection times and poor performance in modern networks, especially wireless ones.
+
+% -------------------------------------------------
+% 3. THE OLD ALGORITHM
+% -------------------------------------------------
+\section{The Old Algorithm: RFC 6298 Estimator}
+The legacy algorithm maintains two state variables and computes the RTO using exponentially weighted moving averages (EWMA). For every RTT sample (except the first):
+
+\begin{equation}
+    \text{RTTVAR} \leftarrow \frac{3}{4} \cdot \text{RTTVAR} + \frac{1}{4} \cdot |\text{SRTT} - \text{RTT}_{\text{sample}}|
+\end{equation}
+\begin{equation}
+    \text{SRTT} \leftarrow \frac{7}{8} \cdot \text{SRTT} + \frac{1}{8} \cdot \text{RTT}_{\text{sample}}
+\end{equation}
+\begin{equation}
+    \text{RTO} \leftarrow \text{SRTT} + \max(G, 4 \cdot \text{RTTVAR})
+\end{equation}
+
+\subsection{Variable Definitions}
+\begin{itemize}
+    \item \textbf{SRTT (Smoothed Round-Trip Time):} Represents the typical RTT.
+    \item \textbf{RTTVAR (RTT Variation):} Captures RTT fluctuation.
+    \item \textbf{RTO (Retransmission Timeout):} The actual timer value used for loss detection.
+    \item \textbf{G:} Clock granularity (timer resolution) of the sender.
+\end{itemize}
+
+% -------------------------------------------------
+% 4. THE NEW ALGORITHM
+% -------------------------------------------------
+\section{The New Algorithm: Peak-Hopper-RTO (PH-RTO)}
+The PH-RTO runs two RTO estimators in parallel and always takes the maximum (the envelope) of a short-term history and a long-term history. This eliminates interaction with per-packet timing and the prediction flaw.
+
+\subsection{PH-RTO Calculation (Five Steps)}
+\begin{enumerate}
+    \item \textbf{Normalized Change:} $\delta = \frac{\text{RTT}_{\text{sample}} - \text{RTT}_{\text{prev}}}{\text{RTT}_{\text{prev}}}$
+    \item \textbf{Decay Factor:} $D = 1 - \left(\frac{1}{F \cdot S}\right)$
+    \item \textbf{Booster:} $B \leftarrow \min(\max(2 \cdot \delta, D \cdot B), B_{\max})$
+    \item \textbf{Envelope Selection:} $\text{RTT}_{\max} = \max(\text{RTT}_{\text{sample}}, \text{RTT}_{\text{prev}})$
+    \item \textbf{Final RTO:} $\text{RTO} \leftarrow \max(D \cdot \text{RTO}, (1 + B) \cdot \text{RTT}_{\max}, \text{RTO}_{\min})$
+\end{enumerate}
+
+\subsection{Key Parameters}
+\begin{itemize}
+    \item \textbf{F (fader):} Controls decay speed (higher = more conservative). Recommended $F = 16$.
+    \item \textbf{B (booster):} Amplifies short-term history on RTT increases.
+    \item \textbf{S:} Expected number of RTT samples per flight.
+\end{itemize}
+
+The PH-RTO hops to new RTT peaks and resets long-term history, making it highly predictable and robust in wireless environments.
+
+\input{scenarioA}
+\input{scenario B}
+\input{scenario C}
+\input{results_scenario_b}
+\input{figure 18}
+\input{modification}
+\input{tasks 1}
+\input{task2}
+
+% -------------------------------------------------
+% SUMMARY AND REFLECTION
+% -------------------------------------------------
+\section{Summary Findings}
+\begin{itemize}
+    \item PH-RTO demonstrates improved stability and predictability relative to RFC 6298 under delay spikes in our simulation settings.
+    \item In high-contention wireless scenarios (Task 1 and Task 2), PH-RTO maintains stable loss detection while RFC 6298 shows larger RTO outliers.
+    \item Mobility and sparsity effects in 802.15.4 are handled effectively with the single fader parameter.
+    \item Microscopic validation (Figure 18) matches the base paper behavior closely.
+    \item Energy consumption is lower with PH-RTO due to fewer spurious retransmissions.
+\end{itemize}
+
+\section{Reflection on Findings}
+The Peak-Hopper algorithm addresses the three classic RFC 6298 limitations in highly variable channels: fixed-gain scaling behavior, sluggish spike response, and prediction flaw. Its dual-history envelope design improves timer predictability, which is especially important for wireless and interactive workloads.
+
+In low-power IoT-style settings (Task 2), robustness to mobility-induced RTT spikes improves delivery reliability while reducing retransmission waste. The ns-3 implementation also shows practical deployability, since PH-RTO can be integrated with minimal stack changes and one primary decay-control parameter.
+
+For Task 1, the flat PPS trend indicates that the tested 802.11b load did not fully saturate the channel for the chosen payload profile. Future work should extend to higher rates and larger packets to stress the MAC layer beyond the current operating point.
+
+\input{limitations}
+% \section{References}
+\begin{thebibliography}{9}
+\bibitem{ekstrom2004peakhopper}
+H. Ekström and R. Ludwig,
+\textit{The Peak-Hopper: A New End-to-End Retransmission Timer for Reliable Transport},
+Proceedings of IEEE INFOCOM, 2004.
+
+\bibitem{tcpweightedmedian2004}
+\textit{TCP Retransmission Timeout Algorithm Using Weighted Medians},
+IEEE Signal Processing Letters, vol. 11, no. 6, pp. 569--572, July 2004.
+DOI: \url{https://doi.org/10.1109/LSP.2004.827957}.
+\end{thebibliography}
+
+\end{document}

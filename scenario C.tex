@@ -1,0 +1,79 @@
+% -------------------------------------------------
+% 7. SCENARIO C ANALYSIS: DELAY SPIKES
+% -------------------------------------------------
+\section{Scenario C: Delay-Spike Reproduction}
+
+This section analyzes the ns-3 implementation of Scenario C, which evaluates the PH-RTO algorithm's robustness against deterministic delay spikes superimposed on stochastic wireless jitter. This scenario is critical for validating the estimator's Peak-Hopping capability.
+
+\subsection{Network Topology and Outage Model}
+The simulation utilizes a four-node linear topology (S1--R1--R2--Dest) to isolate the effects of deterministic delay spikes on a bottleneck wireless link.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        node distance=1.5cm,
+        host/.style={rectangle, draw=blue!70, fill=blue!10, thick, minimum size=0.8cm},
+        router/.style={circle, draw=black, fill=gray!10, thick, minimum size=0.8cm},
+        spike_link/.style={line width=2.2pt, color=red!80!orange, dash dot},
+        standard/.style={line width=1pt, color=black}
+    ]
+        % Nodes
+        \node[host] (S1) {S1};
+        \node[router, right=2cm of S1] (R1) {R1};
+        \node[router, right=2cm of R1] (R2) {R2};
+        \node[host, right=4cm of R2] (Dest) {Dest};
+
+        % Wired Links
+        \draw[standard] (S1) -- node[above, font=\tiny] {10 Mbps} node[below, font=\tiny] {50 ms} (R1);
+        \draw[standard] (R1) -- node[above, font=\tiny] {10 Mbps} node[below, font=\tiny] {50 ms} (R2);
+
+        % Spike-Prone Link
+        \draw[spike_link] (R2) -- node[above, black, font=\small\bfseries] {Variable Bottleneck} 
+                                   node[below, black, font=\tiny, align=center] {384 kbps, 200ms Base\\Periodic Outages} (Dest);
+
+        % Outage/Jitter Annotation
+        \node[draw, solid, inner sep=5pt, below=0.7cm of R2, xshift=1.2cm, font=\tiny, align=left, fill=red!5] (OutageModel) {
+            \textbf{Spike Model:}\\
+            $\bullet$ Bottleneck rate: 384 kbps \\
+            $\bullet$ Outage duration ($d$): 1.0 s \\
+            $\bullet$ Periodicity ($PB$): 50.0 s \\
+            $\bullet$ BG Jitter: 100--500ms (every 0.5s)
+        };
+        \draw[->, >=stealth, thin, red] (OutageModel) -- ([xshift=1cm]R2.east);
+
+    \end{tikzpicture}
+    \caption{Topology with Periodic Link Outage Model for Scenario C.}
+    \label{fig:spike_topology}
+\end{figure}
+
+\subsection{Implementation Details and Modifications}
+To replicate the delay-spike dynamics in ns-3, the following modifications were implemented:
+\begin{itemize}
+    \item \textbf{Deterministic Outage Mechanism:} Periodic outages are triggered using \\
+    \texttt{Simulator::}\texttt{Schedule}. During an outage, the \texttt{RateErrorModel} on the bottleneck link is set to an error rate of 1.0, effectively blocking all traffic for $d=1.0$ s.
+    \item \textbf{Background Jitter:} The \texttt{WcdmaDelayVariation} function updates the link delay every 0.5 s using a stochastic range (100--500 ms) to simulate typical WCDMA signal fluctuations between outages.
+    \item \textbf{Queue Policy:} A passive FIFO queue is sized exactly to 1 BDP ($\approx 48$ KB for the given bandwidth-delay product) to ensure that RTT increases are driven by link outages rather than persistent buffer overflow.
+\end{itemize}
+
+\subsection{RTT Trace and Trend Analysis}
+The RTT trace in Figure \ref{fig:spike_trace} demonstrates the impact of deterministic spikes superimposed on stochastic wireless jitter.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{base paper/scenario C.png} 
+    \caption{RTT vs. Simulation Time (Scenario C - Periodic Spikes).}
+    \label{fig:spike_trace}
+\end{figure}
+
+
+
+\textbf{Observations:}
+The baseline RTT fluctuates between 0.65 s and 0.95 s due to the stochastic jitter. The deterministic outages at $t=50$ s, $100$ s, etc., cause sudden RTT spikes reaching up to 1.5 s -- 2.0 s as the sender waits for delayed ACKs. These results successfully reproduce the Microscopic Validation environment required to test RTO stability.
+
+\subsection{Comparison to Base Paper and Discussion}
+The results match the qualitative and quantitative characteristics of \textit{Figure 12} in the original paper (Ekström and Ludwig, 2004).
+\begin{itemize}
+    \item \textbf{Spike Response and Prediction Flaw:} In standard RFC 6298, these spikes cause the RTO to grow significantly. However, due to the absolute-deviation method, the RTO stays unnecessarily high long after the spike passes. This prediction flaw can lead to poor performance if a real loss occurs shortly after a spike.
+    \item \textbf{PH-RTO Advantage:} The Peak-Hopper algorithm hops to the peak RTT during the outage to avoid spurious timeouts. Its unique \textit{fader} logic then allows the RTO to decay conservatively back to the baseline.
+    \item \textbf{Robustness:} Even with our stochastic jitter modification (which adds more noise than the original paper's sine model), the PH-RTO maintains a stable and predictable timeout bound.
+\end{itemize}

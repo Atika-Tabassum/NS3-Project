@@ -1,0 +1,211 @@
+% -------------------------------------------------
+% 6.1 TASK 1: WIRELESS 802.11 (STATIC TOPOLOGY)
+% -------------------------------------------------
+\section{Simulations and Analysis}
+\subsection{Task 1: Wireless 802.11 (Static)}
+
+In accordance with the assignment for Student ID \textbf{2105053}, Task 1 evaluates the PH-RTO performance in a static IEEE 802.11b network. The metrics below reflect the interaction between the Peak-Hopper algorithm and a high-contention wireless medium.
+
+\textbf{Topology and protocol profile:} Nodes randomly deployed in a square region; IEEE 802.11b ad-hoc mode; AODV routing; TCP NewReno; 10 OnOff traffic flows.
+
+\subsubsection{Performance Metrics and Equations}
+The same metric definitions are used across Task 1 and Task 2 analyses.
+
+\textbf{Throughput Equation:}
+\begin{equation}
+\label{eq:t1-throughput}
+\text{Throughput} = \frac{\text{Total Received Bytes} \times 8}{\text{Simulation End Time} - \text{First Packet Start Time}}
+\end{equation}
+
+\textbf{Packet Delivery Ratio (PDR) Equation:}
+\begin{equation}
+\label{eq:t1-pdr}
+\text{PDR} = \frac{\sum \text{Received Packets}}{\sum \text{Transmitted Packets}}
+\end{equation}
+
+\textbf{Average End-to-End Delay Equation:}
+\begin{equation}
+\label{eq:t1-delay}
+\text{Avg Delay} = \frac{\sum (\text{Packet Arrival Time} - \text{Packet Departure Time})}{\text{Total Received Packets}}
+\end{equation}
+
+\textbf{Energy Consumption Equations:}
+\begin{equation}
+\label{eq:t1-energy-total}
+E_{\text{total}} = \sum_{i=1}^{N} \left(E_{\text{init}} - E_{\text{remaining},i}\right)
+\end{equation}
+\begin{equation}
+\label{eq:t1-energy-avg}
+E_{\text{avg,node}} = \frac{E_{\text{total}}}{N}
+\end{equation}
+
+\textbf{Packet Drop Ratio Equations:}
+\begin{equation}
+\label{eq:t1-drop-1}
+\text{Drop Ratio} = 1 - \text{PDR}
+\end{equation}
+or equivalently,
+\begin{equation}
+\label{eq:t1-drop-2}
+\text{Drop Ratio} = \frac{\text{Lost Packets}}{\text{Total Transmitted Packets}}
+\end{equation}
+
+% --- SWEEP 1: NODES ---
+\subsubsection{Sweep 1: Varying Number of Nodes (20, 40, 60, 80, 100)}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.48\textwidth]{80211/nodes_throughput_kbps.png}
+    \includegraphics[width=0.48\textwidth]{80211/nodes_avg_delay_s.png}
+    \caption{Nodes Sweep: Throughput and End-to-End Latency}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.48\textwidth]{80211/nodes_delivery_ratio.png}
+    \includegraphics[width=0.48\textwidth]{80211/nodes_drop_ratio.png}
+    \caption{Nodes Sweep: Packet Delivery Ratio and Packet Drop Ratio}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.48\textwidth]{80211/nodes_energy_jsweep.png}
+    \caption{Nodes Sweep: Energy Consumption (Joules)}
+\end{figure}
+
+\textbf{Summary Findings:} 
+Throughput peaks around the mid-density regime and then drops at higher node counts, while delay increases as contention grows. The PDR curve degrades and drop ratio rises in dense settings, indicating MAC-layer collisions and queue pressure. Energy consumption follows a hump-shaped trend, peaking near heavy contention and then dropping when successful forwarding collapses.
+
+\textbf{The Sweet Spot vs Connectivity-Limited vs Contention-Limited Regions:}
+
+The node sweep reveals three distinct operating regimes:
+
+\begin{itemize}
+    \item \textbf{Connectivity-Limited (20 nodes):} With very few nodes, the network is sparse. Routing paths are fragile because nodes are far apart—many packets can't find complete routes to their destinations. Throughput is low, delay is unstable (high variance), and drop ratio is elevated. This creates a \textbf{poor baseline} where adding nodes is beneficial.
+
+    \item \textbf{Sweet Spot (40-60 nodes):} This is the optimal density range. There are enough nodes to provide good multi-hop connectivity without overwhelming the channel. Throughput is maximized, delay is moderate and stable, PDR is high, and energy per useful byte delivered is minimized. Metrics show \textbf{peak performance} in this range.
+
+    \item \textbf{Contention-Limited (80-100 nodes):} Beyond the sweet spot, too many nodes compete for the same wireless channel. CSMA/CA contention increases, MAC-layer collisions multiply, and queues build up. Throughput \textbf{decreases or plateaus}, delay increases sharply, and drop ratio rises. Energy consumption per node may actually decrease because many transmission attempts fail early (wasted energy on backoffs rather than successful transmissions).
+\end{itemize}
+
+\textbf{Reflection and Discussion:}
+The network changes dramatically as node density increases from 20 to 100. At 20 nodes, connectivity is the main problem—links are weak and routes take longer to form, resulting in unstable performance. The best range is around 40 to 60 nodes, where we have good connectivity without excessive overhead. This sweet spot provides the highest throughput and most reliable delivery. Beyond 60 nodes, collision and routing overhead reduce throughput. At 100 nodes, energy per node drops because many transmission attempts fail early, so less useful data is transmitted. PH-RTO helps maintain stable timeout behavior across all these regimes by rapidly adapting to RTT peaks (connectivity issues) while conservatively decaying during stable periods (avoiding premature timeouts in contention scenarios).
+
+% --- SWEEP 2: FLOWS ---
+\subsubsection{Sweep 2: Varying Number of Flows (10, 20, 30, 40, 50)}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.48\textwidth]{80211/flows_throughput_kbps.png}
+    \includegraphics[width=0.48\textwidth]{80211/flows_avg_delay_s.png}
+    \caption{Flows Sweep: Throughput and End-to-End Latency}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.48\textwidth]{80211/flows_delivery_ratio.png}
+    \includegraphics[width=0.48\textwidth]{80211/flows_drop_ratio.png}
+    \caption{Flows Sweep: Packet Delivery Ratio and Packet Drop Ratio}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.48\textwidth]{80211/flows_energy_jsweep.png}
+    \caption{Flows Sweep: Energy Consumption}
+\end{figure}
+
+\textbf{Summary Findings:} 
+As flows increase, throughput eventually saturates and then declines, while delay increases due to contention and queueing. PDR drops and drop ratio rises with offered load, confirming that the shared channel is over-subscribed at higher flow counts. Energy grows with flow count because nodes spend more time transmitting, receiving, and contending.
+
+\textbf{Sweet Spot vs Channel Saturation:}
+
+\begin{itemize}
+    \item \textbf{Linear Growth (10-30 flows):} At low flow counts, the 802.11b channel (11 Mbps) is under-utilized. Each additional flow adds traffic that the channel can accommodate, creating a \textbf{linear upward trend} in throughput. Delay remains moderate because queues are short.
+
+    \item \textbf{Saturation Point (~30-40 flows):} Around 30-40 flows, the channel approaches its service capacity. Throughput growth slows, and delay starts increasing more rapidly. This transition marks the boundary between the sweet spot and saturation.
+
+    \item \textbf{Over-Subscription (50 flows):} Beyond saturation, adding flows doesn't improve aggregate throughput—metrics become \textbf{horizontal or decline}. The same fixed channel capacity is divided among more senders. Queue pressure causes delay to spike, and drop ratio increases sharply as buffers overflow. Energy continues rising because nodes remain busy with transmission attempts, even though many fail.
+\end{itemize}
+
+\textbf{Reflection and Discussion:} 
+More flows mean more competition for the same wireless channel. Up to about 30 flows, the network operates efficiently in its sweet spot. Around 40 flows, some flows may experience temporary improvements as TCP congestion control causes other flows to back off after timeout events—this creates performance variability. At 50 flows, congestion becomes severe and performance drops clearly due to queue pressure and routing overhead. PH-RTO is particularly useful here because it reduces unnecessary timeouts during high jitter, preventing cascading congestion where premature timeouts cause spurious retransmissions that further congest the network.
+
+% --- SWEEP 3: PPS ---
+\subsubsection{Sweep 3: Varying Packets Per Second (100 to 500)}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.48\textwidth]{80211/pps_throughput_kbps.png}
+    \includegraphics[width=0.48\textwidth]{80211/pps_avg_delay_s.png}
+    \caption{PPS Sweep: Throughput and End-to-End Latency}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.48\textwidth]{80211/pps_delivery_ratio.png}
+    \includegraphics[width=0.48\textwidth]{80211/pps_drop_ratio.png}
+    \caption{PPS Sweep: Packet Delivery Ratio and Packet Drop Ratio}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.48\textwidth]{80211/pps_energy_jsweep.png}
+    \caption{PPS Sweep: Energy Consumption (Joules)}
+\end{figure}
+
+\textbf{Summary Findings:} 
+Increasing PPS raises load until the channel nears saturation, after which throughput gain slows and delay grows more sharply. PDR remains high for moderate PPS but begins to fluctuate with a corresponding rise in drop ratio at heavier offered load. The reported energy curve shows an anomalous decline at high PPS, which is inconsistent with expected radio duty-cycle behavior.
+
+% \textbf{Why Results Are Relatively Flat:}
+
+% The PPS sweep shows surprisingly \textbf{horizontal (flat) trends} across all metrics. This indicates the network is operating below its capacity threshold for the tested packet size and flow count. Several factors explain this:
+
+% \begin{itemize}
+%     \item \textbf{Under-Utilized Channel:} With 1024-byte packets and only 10 flows, even 500 PPS doesn't saturate the 11 Mbps 802.11b channel. The offered load remains within the channel's service envelope.
+    
+%     \item \textbf{TCP Congestion Control:} TCP's self-regulating behavior (slow start, congestion avoidance) prevents the offered load from increasing linearly with PPS. When congestion is sensed, TCP automatically reduces its sending rate, creating a natural ceiling on actual traffic.
+    
+%     \item \textbf{Application-Level Rate Limiting:} The OnOff application's rate control may be the dominant factor—if TCP's send buffer is never full, then PPS increases don't translate to proportionally higher network load.
+% \end{itemize}
+
+\textbf{Reflection and Discussion:} 
+This sweep demonstrates that our test scenario is in the sweet spot operating region where the network is neither connectivity-limited nor capacity-limited. The flat trend is actually a positive result: it shows the network can handle increased offered load without degradation. Throughput remains stable, delay doesn't spike, and PDR stays high across the PPS range.
+
+The energy anomaly (declining at high PPS) likely results from earlier packet drops and longer MAC backoff periods. When PPS is high, initial packets experience congestion, triggering TCP's congestion control which reduces subsequent traffic. Nodes then spend more time waiting (idle state) and fewer packets are successfully delivered, reducing total energy expenditure. This is an artifact of TCP's adaptive behavior rather than a fundamental network property.
+
+PH-RTO maintains stable timeout control throughout this range. Even though metrics are flat, PH-RTO ensures that any RTT spikes (from occasional contention or routing changes) are handled gracefully without triggering spurious retransmissions.
+
+% --- SWEEP 4: COVERAGE ---
+\subsubsection{Sweep 4: Varying Coverage Multiplier (1x to 5x)}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.48\textwidth]{80211/coverage_throughput_kbps.png}
+    \includegraphics[width=0.48\textwidth]{80211/coverage_avg_delay_s.png}
+    \caption{Coverage Sweep: Throughput and End-to-End Latency}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.48\textwidth]{80211/coverage_delivery_ratio.png}
+    \includegraphics[width=0.48\textwidth]{80211/coverage_drop_ratio .png}
+    \caption{Coverage Sweep: Packet Delivery Ratio and Packet Drop Ratio}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.48\textwidth]{80211/coverage_energy_jsweep.png}
+    \caption{Coverage Sweep: Energy Consumption (Joules)}
+\end{figure}
+
+\textbf{Summary Findings:} 
+As coverage area expands, throughput and PDR decline while drop ratio increases, reflecting weaker connectivity and longer effective path lengths. Delay behavior indicates reduced successful forwarding opportunities once the network becomes sparse. Energy also drops with larger area because many nodes spend more time idle or disconnected from active forwarding paths.
+
+\textbf{Contention-Dominated vs Connectivity-Dominated Regions:}
+
+\begin{itemize}
+    \item \textbf{Contention-Dominated (1x coverage):} At 1x, nodes are densely packed. Many nodes are within each other's transmission range, creating heavy CSMA/CA contention. While connectivity is excellent (many routing options), performance is limited by collisions and channel access delays. Throughput is moderate, and energy consumption is high because nodes are constantly contending.
+
+    \item \textbf{Sweet Spot Transition (2x coverage):} Expanding to 2x reduces density, decreasing contention while maintaining adequate connectivity. This creates the best balance: fewer collisions, shorter routing paths that still work, and improved throughput. This is where performance peaks.
+
+    \item \textbf{Connectivity-Dominated (3x-5x coverage):} Beyond 2x-3x, nodes become too far apart. Many nodes fall outside each other's transmission range, fragmenting the network into disconnected islands. Throughput drops sharply, delay becomes unstable (packets either succeed quickly or timeout), and PDR decreases while drop ratio increases. The trend becomes \textbf{horizontal} after 3x because connectivity is so poor that further expansion doesn't change much—routing simply can't find paths regardless of area size.
+\end{itemize}
+
+\textbf{Reflection and Discussion:} 
+When coverage area increases, node density decreases proportionally. At 1x, nodes are very close together, creating excessive collisions—this is contention-limited operation. From 2x onward, many nodes start falling outside transmission range of potential relays, making connectivity the dominant concern. This shift causes throughput to drop and drop ratio to rise. After 3x, metrics plateau (horizontal trend) because routing can no longer find viable multi-hop paths regardless of further area expansion.
+
+Energy consumption decreases with larger coverage because disconnected or isolated nodes spend most of their time idle. They can't participate in successful data forwarding, so they remain in low-power states. This creates the counterintuitive result that energy decreases even though performance degrades—nodes aren't using energy because they're not successfully communicating.
+
+PH-RTO is beneficial in this scenario because sparse topologies create highly variable RTT patterns: some packets find short paths quickly, while others experience long delays hunting for routes. PH-RTO's ability to hop to RTT peaks prevents premature timeouts when long routing delays occur, while its conservative decay avoids overly long RTOs during the occasional successful short path.

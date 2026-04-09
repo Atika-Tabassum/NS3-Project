@@ -1,0 +1,241 @@
+% -------------------------------------------------
+% 6.2 TASK 2: MOBILE 802.15.4 (LR-WPAN) TOPOLOGY
+% -------------------------------------------------
+\subsection{Task 2: Wireless 802.15.4 (Mobile Sensor Network)}
+
+Based on the assignment for Student ID \textbf{2105053} ($2105053 \pmod 8 = 5$), Task 2 evaluates PH-RTO in an IEEE 802.15.4 low-rate wireless personal area network (LR-WPAN) with 6LoWPAN and IPv6 static routing.
+
+\textbf{Setup summary:} 60 mobile wireless nodes use RandomWaypoint mobility (0.5--2.0 m/s), with one gateway and one sink. The 802.15.4 radio data rate is 250 kbps, and the gateway-sink point-to-point link is also fixed at 250 kbps to avoid rate mismatch. Traffic uses 10 BulkSend TCP NewReno flows with 64-byte payloads.
+
+\textbf{Why TCP over 802.15.4?} Although 802.15.4 systems commonly use UDP, this task intentionally uses TCP to stress timeout behavior under stricter reliability constraints. This provides a stronger evaluation of PH-RTO in low-rate, delay-variable, and mobility-affected conditions.
+
+\textbf{Parameters under variation:}
+\begin{itemize}
+    \item Number of nodes: 20, 40, 60, 80, 100.
+    \item Number of flows: 10, 20, 30, 40, 50.
+    \item Packets per second (PPS): 100, 200, 300, 400, 500.
+    \item Node speed (m/s): 5, 10, 15, 20, 25.
+\end{itemize}
+
+\subsubsection{Simulation Setup and Topology}
+
+The scenario consists of 60 mobile sensor nodes using the \textbf{CC2420 radio profile} (250 kbps) and \textbf{RandomWaypoint mobility}. This environment stresses PH-RTO through low bandwidth, small MTU (127 bytes), and mobility-driven route variability.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        node distance=1.5cm and 2.5cm,
+        wireless/.style={circle, draw=blue!70, fill=blue!10, thick, minimum size=8mm, font=\small},
+        gateway/.style={rectangle, draw=orange!80, fill=orange!10, thick, minimum size=10mm, rounded corners, font=\bfseries\small},
+        sink/.style={cylinder, cylinder uses custom fill, cylinder body fill=red!10, cylinder end fill=red!20, shape border rotate=90, draw=red!70, thick, minimum height=1cm, minimum width=1cm, font=\bfseries\small},
+        proto_arrow/.style={-{Stealth[scale=1.2]}, thick, align=center, font=\footnotesize}
+    ]
+
+        \node[wireless] (w2) {Node 2};
+        \node[wireless, above=of w2] (w1) {Node 1};
+        \node[wireless, below=of w2] (w3) {Node $n$};
+        \node[left=0.5cm of w2, font=\bfseries] {Wireless Nodes};
+
+        \node[gateway, right=3cm of w2] (gw) {Gateway};
+        \node[sink, right=4cm of gw] (sinkNode) {Sink};
+
+        \draw[proto_arrow, blue!70!black] (w1.east) -- (gw.west) node[midway, sloped, above] {802.15.4};
+        \draw[proto_arrow, blue!70!black] (w2.east) -- (gw.west) node[midway, below] {6LoWPAN};
+        \draw[proto_arrow, blue!70!black] (w3.east) -- (gw.west);
+
+        \draw[proto_arrow, red!70!black] (gw.east) -- (sinkNode.west)
+            node[midway, above] {Point-to-Point}
+            node[midway, below] {(P2P 250 kbps)};
+
+        \begin{scope}[on background layer]
+            \node[draw=blue!20, fill=blue!5, ellipse, fit=(w1) (w3), inner sep=10pt, dashed] {};
+        \end{scope}
+
+    \end{tikzpicture}
+    \caption{Task 2 topology: mobile 802.15.4 nodes connected through a gateway to a sink.}
+    \label{fig:task2_topology}
+\end{figure}
+
+\textbf{Plot availability note:} The current 802.15.4 output set includes throughput, delay, PDR, and drop-ratio plots for each sweep. Dedicated energy figures are unavailable, so energy behavior is analyzed from the configured radio profile and observed traffic patterns.
+
+\textbf{Metric reference note:} Task 2 uses the same metric definitions as Task 1 for throughput, PDR, average delay, and drop ratio.
+
+\subsubsection{Task 2 Energy Calculation Model (CC2420-based)}
+For Task 2, energy is interpreted using an analytical CC2420 radio profile:
+\begin{itemize}
+    \item $V = 3.3\,\text{V}$
+    \item $I_{tx} = 0.0174\,\text{A}$
+    \item $I_{rx} = 0.0188\,\text{A}$
+    \item $I_{idle} = 0.000426\,\text{A}$
+    \item $R = 250\,\text{kbps} = 31{,}250\,\text{B/s}$
+\end{itemize}
+
+% Transmission and reception energy per byte are:
+% \begin{equation}
+% \label{eq:t2-etx-byte}
+% E_{tx,byte} = \frac{V \cdot I_{tx}}{R}
+% = \frac{3.3 \times 0.0174}{31250}
+% \approx 1.837 \times 10^{-6}\,\text{J/B}
+% \end{equation}
+% \begin{equation}
+% \label{eq:t2-erx-byte}
+% E_{rx,byte} = \frac{V \cdot I_{rx}}{R}
+% = \frac{3.3 \times 0.0188}{31250}
+% \approx 1.985 \times 10^{-6}\,\text{J/B}
+% \end{equation}
+
+Using FlowMonitor byte counters ($\text{TotalTxBytes}$ and $\text{TotalRxBytes}$), total Tx/Rx energy is:
+\begin{equation}
+\label{eq:t2-etx-total}
+E_{total,tx} = E_{tx,byte} \times \text{TotalTxBytes}
+\end{equation}
+\begin{equation}
+\label{eq:t2-erx-total}
+E_{total,rx} = E_{rx,byte} \times \text{TotalRxBytes}
+\end{equation}
+
+Idle energy over simulation horizon is:
+\begin{equation}
+\label{eq:t2-eidle}
+E_{idle} = (V \cdot I_{idle}) \times T_{sim} \times N
+\end{equation}
+
+Average energy per node is:
+\begin{equation}
+\label{eq:t2-eavg}
+E_{avg,node} = \frac{E_{total,tx} + E_{total,rx} + E_{idle}}{N}
+\end{equation}
+
+% --- TASK 2 SWEEP 1: NODES ---
+\subsubsection{Sweep 1: Varying Number of Nodes (20, 40, 60, 80, 100)}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.48\textwidth]{802154/nodes_throughput_kbps.png}
+    \includegraphics[width=0.48\textwidth]{802154/nodes_avg_delay_s.png}
+    \caption{Task 2 - Nodes Sweep: Throughput and End-to-End Delay}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.48\textwidth]{802154/nodes_delivery_ratio.png}
+    \includegraphics[width=0.48\textwidth]{802154/nodes_drop_ratio.png}
+    \caption{Task 2 - Nodes Sweep: Packet Delivery Ratio and Packet Drop Ratio}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{802154/nodes_energy_j.png}
+    \caption{Task 2 - Nodes Sweep: Average Energy per Node (Joules)}
+\end{figure}
+
+\textbf{Summary Findings:}
+As node count grows, throughput improves initially due to better connectivity and relay availability, then saturates as the 250 kbps channel becomes contention-limited. Delay increases, PDR decreases, and drop ratio rises in denser regimes.
+
+\textbf{Reflection and Discussion:}
+This pattern reflects a transition from connectivity-limited behavior to contention-limited behavior. At low density, sparse links reduce path availability. At medium density, path diversity improves delivery. At high density, CSMA/CA contention, MAC backoff, and queue buildup dominate, reducing useful throughput and increasing delivery instability.
+
+\textbf{Energy Observation:}
+Node-average energy increases as density rises because both transmission and reception activity increase through forwarding and overhearing. In the high-density region, retransmissions and contention raise energy cost per useful byte.
+
+% --- TASK 2 SWEEP 2: FLOWS ---
+\subsubsection{Sweep 2: Varying Number of Flows (10, 20, 30, 40, 50)}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.48\textwidth]{802154/flows_throughput_kbps.png}
+    \includegraphics[width=0.48\textwidth]{802154/flows_avg_delay_s.png}
+    \caption{Task 2 - Flows Sweep: Throughput and End-to-End Delay}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.48\textwidth]{802154/flows_delivery_ratio.png}
+    \includegraphics[width=0.48\textwidth]{802154/flows_drop_ratio.png}
+    \caption{Task 2 - Flows Sweep: Packet Delivery Ratio and Packet Drop Ratio}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{802154/flows_energy_j.png}
+    \caption{Task 2 - Flows Sweep: Average Energy per Node (Joules)}
+\end{figure}
+
+\textbf{Summary Findings:}
+Increasing flow count pushes the network from under-loaded to over-subscribed operation: throughput eventually flattens or degrades, delay increases, PDR decreases, and drop ratio rises.
+
+\textbf{Reflection and Discussion:}
+This sweep is the clearest indicator of transport stress. More concurrent TCP flows compete for the same low-rate medium, increasing contention and queue pressure. The degradation is sharper than 802.11 due to lower PHY capacity and higher relative transport overhead in 802.15.4.
+
+\textbf{Energy Observation:}
+As flow count increases, radio duty cycle rises and energy consumption increases. Beyond the saturation region, additional offered load contributes more to retries and drops than useful throughput, so energy efficiency declines.
+
+% --- TASK 2 SWEEP 3: PPS ---
+\subsubsection{Sweep 3: Varying Packets Per Second (100, 200, 300, 400, 500)}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.48\textwidth]{802154/pps_throughput_kbps.png}
+    \includegraphics[width=0.48\textwidth]{802154/pps_avg_delay_s.png}
+    \caption{Task 2 - PPS Sweep: Throughput and End-to-End Delay}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.48\textwidth]{802154/pps_delivery_ratio.png}
+    \includegraphics[width=0.48\textwidth]{802154/pps_drop_ratio.png}
+    \caption{Task 2 - PPS Sweep: Packet Delivery Ratio and Packet Drop Ratio}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{802154/pps_energy_j.png}
+    \caption{Task 2 - PPS Sweep: Average Energy per Node (Joules)}
+\end{figure}
+
+\textbf{Summary Findings:}
+As PPS increases, offered load reaches the MAC service limit quickly; throughput gains reduce while delay rises and delivery quality degrades. The PDR/drop-ratio pair indicates increasing congestion pressure at high PPS points.
+
+\textbf{Reflection and Discussion:}
+The near-horizontal trends at higher PPS values indicate channel saturation. After saturation, increased offered load primarily increases contention and queue occupancy rather than useful delivered throughput. This is expected for a 250 kbps low-rate shared wireless channel.
+
+\textbf{Energy Observation:}
+Energy rises with offered load through higher Tx/Rx activity and increased contention overhead. In the saturated region, incremental traffic produces diminishing throughput return per joule.
+
+% --- TASK 2 SWEEP 4: SPEED ---
+\subsubsection{Sweep 4: Varying Node Speed}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.48\textwidth]{802154/pdr_speed.png}
+    \includegraphics[width=0.48\textwidth]{802154/drop_ratio_speed.png}
+    \caption{Task 2 - Speed Sweep: Packet Delivery Ratio and Packet Drop Ratio}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.48\textwidth]{802154/throughput_speed.png}
+    \includegraphics[width=0.48\textwidth]{802154/delay_speed.png}
+    \caption{Task 2 - Speed Sweep: Throughput and End-to-End Delay}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{802154/energy_speed.png}
+    \caption{Task 2 - Speed Sweep: Average Energy per Node (Joules)}
+\end{figure}
+
+\textbf{Summary Findings:}
+PDR remains low (around 37\%) and drop ratio remains high (around 62\%), indicating a heavily loaded channel. As speed increases to about 15 m/s, PDR improves slightly and drop ratio decreases slightly. Throughput stays very low (about 0.028--0.029 kbps), and delay increases modestly from about 12.4 ms to 12.7 ms.
+
+\textbf{Reflection and Discussion:}
+The network is already congestion-limited with 60 nodes and 10 TCP flows on a 250 kbps channel. The slight PDR improvement at higher speed can happen in mobile multi-hop networks because faster motion may move nodes out of bad interference zones and temporarily create better relay paths. However, throughput does not improve because protocol overhead and frequent topology changes consume a large part of the available bandwidth. The delay increase at higher speed is consistent with more frequent link breaks and route updates.
+
+\textbf{Energy Observation:}
+Energy remains almost constant (around 0.2817 J) with only a very small increase at higher speeds. This is expected because radio listening/idle time dominates total energy for a fixed simulation duration. The slight increase comes from extra transmissions during route maintenance when topology changes faster.
+
+\subsection{Task 2 Overall Reflection}
+Task 2 confirms that PH-RTO remains stable under a demanding configuration that combines low-rate wireless links, mobility, and TCP feedback dynamics. Across node, flow, PPS, and speed sweeps, PH-RTO maintains predictable timeout behavior by tracking RTT peaks and decaying conservatively, which helps reduce timeout-related instability in high-variance conditions.
+
+\subsubsection{Energy Profile Analysis}
+The CC2420 profile indicates that total energy is the combined effect of Tx, Rx, and idle radio activity. In practical terms, energy efficiency depends on how much of that activity produces successful delivery versus contention overhead. As load approaches saturation, retransmission and backoff overhead grow, increasing energy cost per delivered data unit. PH-RTO contributes by reducing unnecessary timeout-triggered retransmissions, improving energy-quality trade-offs in constrained LR-WPAN scenarios.

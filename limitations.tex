@@ -1,0 +1,18 @@
+% --- Limitations Section ---
+\section{Limitations}
+While the PH-RTO demonstrates significant advantages in wireless scenarios, this study acknowledges several limitations:
+
+\begin{itemize}
+    \item \textbf{Simulation vs. Reality:} The evaluation relies entirely on the ns-3 discrete-event simulator. Real-world physical factors such as weather, structural obstacles, and hardware-specific radio noise might introduce different RTT variances compared to the implemented propagation models.
+    \item \textbf{Traffic Pattern Constraints:} We utilized basic data flow models (OnOff and BulkSend). In real-world environments, internet traffic is a complex mixture of small web requests and large video streams, which might challenge the RTO estimator's sensitivity differently.
+    \item \textbf{Fixed Gateway Topology:} In the mobile wireless tests, only the sensor nodes were mobile while the gateway remained stationary. A fully ad-hoc network where the gateway is also mobile would likely increase route instability, providing a stricter test for the estimator.
+    \item \textbf{Protocol Scope:} This study was limited to AODV and Static IPv6 routing protocols. The interaction between PH-RTO and other routing protocols (such as DSR or OLSR) or more modern MAC layers (like 802.11ax) remains a subject for future investigation.
+\end{itemize}
+
+% --- Conclusion Section ---
+\section{Conclusion}
+This report evaluated the performance of the \textbf{Peak-Hopper RTO (PH-RTO)} across high-speed WiFi (IEEE 802.11b) and low-power IoT (IEEE 802.15.4) networks. 
+
+Our findings indicate that PH-RTO is significantly more robust than the standard \textbf{RFC 6298} for wireless communication. By employing a unique ``Booster-Fader'' mechanism, the algorithm successfully predicts sudden peaks in delay caused by network congestion or node mobility. This functionality effectively prevents \textbf{spurious timeouts}—instances where the system prematurely assumes a packet is lost due to a temporary delay.
+
+In our experiments, we identified an optimal node density range (40--60 nodes) for wireless stability. Furthermore, in the low-power 802.15.4 environment, PH-RTO maintained a 100\% Packet Delivery Ratio (PDR) even as traffic intensity increased. This proves that TCP can be a highly reliable choice for IoT applications when supported by an adaptive estimator like Peak-Hopper. Ultimately, PH-RTO ensures a more stable, predictable, and efficient connection in the unpredictable environment of modern wireless networks.

@@ -1,0 +1,69 @@
+% -------------------------------------------------
+% 10. OPTIONAL ENHANCEMENT: WEIGHTED-MEDIAN FILTER
+% -------------------------------------------------
+\section{Optional Enhancement: Weighted-Median PH-RTO}
+
+An optional enhancement has been added to the original PH-RTO algorithm: a \textbf{weighted-median filter} on the short-term RTT history. This modification is fully backward-compatible and is controlled by a new configurable attribute in the ns-3 implementation. The modification idea is inspired by prior weighted-median RTO work in the IEEE Signal Processing Letters literature~\cite{tcpweightedmedian2004}.
+
+\subsection{Algorithm Description}
+The core PH-RTO equations (Steps 1--5 from Section 4) remain unchanged, except for \textbf{Step 4} (the $RTT_{\max}$ calculation).
+
+\begin{enumerate}[label=\alph*)]
+    \item \textbf{Original PH-RTO (Legacy):}
+    \begin{equation}
+        RTT_{\max} = \max(RTT_{\text{sample}}, RTT_{\text{previous}})
+    \end{equation}
+
+    \item \textbf{Enhanced PH-RTO (Weighted Median):}
+    \begin{equation}
+        RTT_{\max} = \text{WeightedMedian}(RTT_{\text{recent}}[1 \dots K])
+    \end{equation}
+\end{enumerate}
+
+Where $K$ is the window size (default $K=8$), and raw weights increase exponentially with recency:
+\begin{equation}
+    w_i = 2^i, \quad i = 0,1,\dots,K-1
+\end{equation}
+The normalized weights are:
+\begin{equation}
+    \tilde{w}_i = \frac{w_i}{\sum_{j=0}^{K-1} w_j}
+\end{equation}
+Exponential weighting is used to prioritize recent RTT samples while preserving robustness to isolated outliers.
+
+\subsection{Weighted Median Calculation Logic}
+To compute the weighted median, the algorithm follows these steps:
+\begin{itemize}
+    \item Pairs of $(RTT_i, \tilde{w}_i)$ are collected for the last $K$ samples.
+    \item Pairs are sorted by the $RTT$ value in ascending order.
+    \item Weights are accumulated until the sum reaches $\ge 0.5$.
+    \item The corresponding RTT value at that threshold is selected as the $RTT_{\max}$.
+\end{itemize}
+Sorting dominates the computational cost, yielding complexity $O(K\log K)$ per update (with small constant overhead for $K=8$).
+
+
+
+\subsection{Performance Comparison}
+The following figures demonstrate the microscopic behavior during the Scenario C delay-spike experiment ($384$~kbps, with timestamps).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{base paper/comparison with wm.png}
+    \caption{Comparison: Original PH-RTO (Left) vs. Weighted-Median Enhanced PH-RTO (Right).}
+    \label{fig:wm_comparison}
+\end{figure}
+
+
+
+\textbf{Key Benefits Observed:}
+\begin{itemize}
+    \item \textbf{Smoothness:} The blue line (Weighted Median) produces a significantly smoother RTO curve between spikes compared to the original red line.
+    \item \textbf{Stability:} It tracks the RTT envelope more tightly while remaining robust to high-frequency noise from link-layer jitter.
+    \item \textbf{Outlier Mitigation:} It prevents the RTO from overshooting excessively after a spike, returning to a stable baseline more predictably.
+\end{itemize}
+
+\subsection{Implementation and Conclusion}
+The computational overhead for a window size of $K=8$ is negligible in this study. This enhancement is recommended for high-jitter wireless environments and can be enabled via:
+\begin{verbatim}
+Config::SetDefault("ns3::RttPeakHopper::UseWeightedMedian", BooleanValue(true));
+\end{verbatim}
+The original PH-RTO remains the default for strict 2004 paper compatibility.
